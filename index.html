@@ -1,92 +1,128 @@
-import speech_recognition as sr
-import pyttsx3
-import pywhatkit
-import datetime
-import wikipedia
-import pyjokes
-import os
-import platform
-import sys
-import openai
-
-# Platform detection
-is_android = "termux" in sys.executable or "android" in platform.platform().lower()
-
-# ChatGPT API Key (replace with your own)
-openai.api_key = "your_openai_api_key"
-
-# Voice engine
-engine = pyttsx3.init()
-engine.setProperty('rate', 150)
-
-def speak(text):
-    print("Assistant:", text)
-    engine.say(text)
-    engine.runAndWait()
-
-def listen():
-    r = sr.Recognizer()
-    with sr.Microphone() as source:
-        print("Listening...")
-        r.adjust_for_ambient_noise(source)
-        audio = r.listen(source)
-    try:
-        command = r.recognize_google(audio, language='hi-IN')
-        return command.lower()
-    except:
-        return ""
-
-def chatgpt_response(question):
-    try:
-        response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
-            messages=[{"role": "user", "content": question}]
-        )
-        answer = response.choices[0].message.content.strip()
-        return answer
-    except:
-        return "ChatGPT se jawab nahi mil paya."
-
-def run_assistant():
-    command = listen()
-    if not command:
-        speak("Mujhe sunai nahi diya.")
-        return
-
-    if 'hello' in command or 'namaste' in command:
-        speak("Namaste! Main aapki madad ke liye tayyar hoon.")
-    elif 'time' in command or 'samay' in command:
-        time = datetime.datetime.now().strftime('%I:%M %p')
-        speak(f"Abhi ka samay hai {time}")
-    elif 'play' in command or 'chalao' in command:
-        song = command.replace('play', '').replace('chalao', '')
-        speak(f"{song} chala raha hoon YouTube par")
-        pywhatkit.playonyt(song)
-    elif 'who is' in command or 'kaun hai' in command:
-        person = command.replace('who is', '').replace('kaun hai', '')
-        info = wikipedia.summary(person, sentences=2)
-        speak(info)
-    elif 'joke' in command or 'majak' in command:
-        joke = pyjokes.get_joke()
-        speak(joke)
-    elif 'open notepad' in command:
-        if not is_android:
-            os.system('notepad.exe')
-        else:
-            speak("Notepad Android par available nahi hai.")
-    elif 'screenshot' in command and not is_android:
-        import pyautogui
-        pyautogui.screenshot("screenshot.png")
-        speak("Screenshot le liya gaya.")
-    elif 'question' in command or 'sawal' in command:
-        speak("Apna sawal poochhiye...")
-        user_question = listen()
-        reply = chatgpt_response(user_question)
-        speak(reply)
-    else:
-        speak("Maaf kijiye, mujhe samajh nahi aaya.")
-
-# Start
-speak("Voice assistant tayyar hai. Aap bol sakte hain.")
-while True:
-    run_assistant()
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Riya Voice Assistant — Mera Pehla Repo</title>
+<meta name="description" content="Simple Hindi voice assistant web page — bolo ya likho: namaste, samay, gaana chalao, majak sunao, kaun hai.">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;color:#fff;
+    background:radial-gradient(600px 400px at 15% 10%,rgba(255,199,39,.28),transparent 60%),
+               radial-gradient(700px 500px at 90% 90%,rgba(120,80,255,.30),transparent 60%),
+               linear-gradient(160deg,#0b0b10,#14141d 55%,#0b0b10)}
+  .card{width:100%;max-width:520px;padding:26px 22px;border-radius:26px;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);
+    backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+    box-shadow:0 18px 50px rgba(0,0,0,.45)}
+  h1{font-size:26px;text-align:center}
+  h1 span{color:#ffc727}
+  .sub{text-align:center;opacity:.8;font-size:14px;margin:6px 0 18px}
+  #log{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;margin-bottom:16px;padding-right:2px}
+  .msg{padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.45;max-width:88%}
+  .me{align-self:flex-end;background:rgba(255,199,39,.9);color:#1a1400;border-bottom-right-radius:4px}
+  .bot{align-self:flex-start;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);border-bottom-left-radius:4px}
+  .row{display:flex;gap:10px}
+  input{flex:1;min-width:0;padding:13px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.22);
+    background:rgba(255,255,255,.10);color:#fff;font-size:16px;outline:none}
+  input::placeholder{color:rgba(255,255,255,.55)}
+  input:focus{border-color:#ffc727}
+  button{border:none;cursor:pointer;border-radius:16px;font-size:16px;font-weight:600;transition:transform .15s,opacity .15s}
+  button:active{transform:scale(.96)}
+  #send{padding:13px 20px;background:#ffc727;color:#1a1400}
+  #mic{width:100%;margin-top:12px;padding:15px;background:rgba(255,255,255,.12);color:#fff;
+    border:1px solid rgba(255,255,255,.25)}
+  #mic.listening{background:rgba(255,70,70,.85)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;justify-content:center}
+  .chip{padding:8px 13px;border-radius:999px;font-size:13px;font-weight:500;
+    background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);color:#fff}
+  .note{text-align:center;font-size:12px;opacity:.6;margin-top:16px}
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>🎙️ <span>Riya</span> Voice Assistant</h1>
+  <p class="sub">Bolo ya likho — Hindi / English dono chalega</p>
+  <div id="log"></div>
+  <div class="row">
+    <input id="text" type="text" placeholder="Jaise: samay kya hai" autocomplete="off">
+    <button id="send">Bolo</button>
+  </div>
+  <button id="mic">🎤 Mic dabao aur bolo</button>
+  <div class="chips">
+    <button class="chip">Namaste</button>
+    <button class="chip">Samay kya hai</button>
+    <button class="chip">Arijit Singh chalao</button>
+    <button class="chip">Majak sunao</button>
+    <button class="chip">Kaun hai APJ Abdul Kalam</button>
+  </div>
+  <p class="note">Mera pehla GitHub repo · koi API key nahi chahiye · mic Chrome me best chalta hai</p>
+</main>
+<script>
+const log=document.getElementById('log'),input=document.getElementById('text'),
+      micBtn=document.getElementById('mic');
+const jokes=[
+ "Teacher: Homework kyu nahi kiya? Student: Sir, light chali gayi thi. Teacher: To mombatti jala lete. Student: Sir, machis mandir me thi. Teacher: To le aate. Student: Sir, nahaya nahi tha. Teacher: Kyu? Student: Pani nahi tha. Teacher: Kyu? Student: Motor nahi chal rahi thi. Teacher: Kyu? Student: Sir, bola na light chali gayi thi!",
+ "Pappu doctor ke paas gaya: Doctor sahab, mujhe bhoolne ki bimari hai. Doctor: Kab se hai? Pappu: Kya kab se hai?",
+ "Ek aadmi ne dusre se pucha: Bhai, tumhari ghadi me kya baja hai? Dusra bola: Meri ghadi band hai. Pehla: To pehni kyu hai? Dusra: Style hai bhai!"];
+function add(text,who){const d=document.createElement('div');d.className='msg '+who;d.textContent=text;log.appendChild(d);log.scrollTop=log.scrollHeight;}
+function speak(text){
+  add(text,'bot');
+  try{const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';u.rate=1;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}
+}
+async function wiki(q){
+  for(const lang of ['hi','en']){
+    try{
+      const r=await fetch('https://'+lang+'.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(q.replace(/ /g,'_')));
+      if(r.ok){const j=await r.json();if(j.extract)return j.extract.split('. ').slice(0,2).join('. ')+'.';}
+    }catch(e){}
+  }
+  return null;
+}
+async function run(raw){
+  const cmd=(raw||'').trim(); if(!cmd)return;
+  add(cmd,'me'); input.value='';
+  const c=cmd.toLowerCase();
+  if(c.includes('hello')||c.includes('namaste')||c.includes('hi riya')){
+    speak('Namaste! Main aapki madad ke liye tayyar hoon. Bolo, kya karna hai?');
+  }else if(c.includes('time')||c.includes('samay')||c.includes('baje')){
+    speak('Abhi ka samay hai '+new Date().toLocaleTimeString('hi-IN',{hour:'numeric',minute:'2-digit'}));
+  }else if(c.includes('tarikh')||c.includes('date')||c.includes('aaj kya')){
+    speak('Aaj hai '+new Date().toLocaleDateString('hi-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
+  }else if(c.includes('play')||c.includes('chalao')||c.includes('bajao')){
+    const song=cmd.replace(/play|chalao|bajao|gaana|song/gi,'').trim()||'top hindi songs';
+    speak(song+' chala raha hoon YouTube par');
+    window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(song),'_blank');
+  }else if(c.includes('joke')||c.includes('majak')||c.includes('mazak')){
+    speak(jokes[Math.floor(Math.random()*jokes.length)]);
+  }else if(c.includes('kaun hai')||c.includes('who is')||c.includes('kya hai')||c.includes('sawal')||c.includes('question')){
+    const q=cmd.replace(/kaun hai|who is|kya hai|sawal|question/gi,'').trim();
+    if(!q){speak('Apna sawal poochhiye, jaise: kaun hai APJ Abdul Kalam');return;}
+    speak('Ek minute, dhoondh raha hoon…');
+    const ans=await wiki(q);
+    speak(ans||'Maaf kijiye, is par mujhe jankari nahi mili.');
+  }else if(c.includes('notepad')||c.includes('screenshot')){
+    speak('Ye kaam computer par hota hai, web page se nahi ho payega. Kuch aur bolo!');
+  }else{
+    const ans=await wiki(cmd);
+    speak(ans||'Maaf kijiye, mujhe samajh nahi aaya. "Namaste", "samay", "gaana chalao" ya "majak sunao" bol kar dekho.');
+  }
+}
+document.getElementById('send').onclick=()=>run(input.value);
+input.addEventListener('keydown',e=>{if(e.key==='Enter')run(input.value);});
+document.querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>run(ch.textContent));
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){
+  const rec=new SR(); rec.lang='hi-IN'; rec.interimResults=false;
+  micBtn.onclick=()=>{try{rec.start();micBtn.textContent='🔴 Sun raha hoon… bolo';micBtn.classList.add('listening');}catch(e){}};
+  rec.onresult=e=>run(e.results[0][0].transcript);
+  rec.onend=()=>{micBtn.textContent='🎤 Mic dabao aur bolo';micBtn.classList.remove('listening');};
+  rec.onerror=()=>{micBtn.textContent='🎤 Mic dabao aur bolo';micBtn.classList.remove('listening');speak('Mujhe sunai nahi diya. Mic permission check karke phir try karo.');};
+}else{
+  micBtn.textContent='🎤 Mic is browser me nahi hai — likh kar bolo';
+  micBtn.disabled=true; micBtn.style.opacity=.6;
+}
+add('Namaste! Main Riya voice assistant hoon. Neeche likho ya mic dabakar bolo.','bot');
+</script>
+</body>
+</html>
